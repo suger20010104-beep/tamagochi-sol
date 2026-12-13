@@ -6,4 +6,4 @@ compatibility_date = "2024-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "tamagotchi"
-database_id = "여기에-데이터베이스-ID"
+database_id = "cd1fdc0b-c7d7-4df0-ae96-9a3efacf42b3"
