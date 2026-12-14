@@ -1984,6 +1984,11 @@
     color = c; applyStartColor(); sset('tg:last', String(c));
     closeWin();
     if(user.rec.coinV !== 2){ user.rec.coins = 0; user.rec.coinV = 2; }   // 코인 규칙은 나중에 정해요: 지금은 0
+    { // 반짝 효과·머리 장식이 2개 이상 겹치면 남는 건 반값(25코인)에 자동 판매
+      const iv = user.rec.inv = user.rec.inv || {}; let sold = 0, got = 0;
+      for(const id of Object.keys(iv)){ if(/^(fx[0-5]|hd[0-7])$/.test(id) && iv[id] > 1){ sold += iv[id] - 1; iv[id] = 1; } }
+      if(sold){ got = sold * 25; user.rec.coins = (user.rec.coins || 0) + got; setTimeout(() => { try{ saveRec(); toast(`✨ 겹친 장식 ${sold}개를 자동 판매했어요 🪙 +${got}`); }catch(e){} }, 1500); }
+    }
     if(!user.rec.inv) user.rec.inv = {};
     $('imgB').src = `img/d${c}.png`;
     knobEl.firstElementChild.style.backgroundImage = `url(img/k${c}.png)`;
