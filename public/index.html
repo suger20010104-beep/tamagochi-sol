@@ -1008,7 +1008,7 @@
   }
   function placePet(){
     const p = user.rec.pet, m = META[p.sp], T = BODY_W[curStage];
-    petEl.style.backgroundImage = `url(img/pet${p.sp}.png)`;
+    petEl.style.backgroundImage = `url(img/pet${p.sp}.png?v=2)`;
     petEl.style.aspectRatio = `${m.w}/${m.h}`;
     petEl.style.width = (m.w/m.bw*T) + '%';
     petEl.style.left  = (CX - m.rx/m.bw*T) + '%';
@@ -1533,15 +1533,19 @@
     }
     if(it.kind === 'soon'){ closeWin(); say(`${it.n}: 곧 기능이 추가될 예정이에요`, 3500); return; }
     if(it.kind === 'use'){
-      let m = '';
-      if(p.dead) m = '더는 움직이지 않아요...';
+      let m = '', hatchT = '';
+      if(p.dead && it.id !== 'hatch') m = '더는 움직이지 않아요...';
       else if(it.id === 'hatch'){
-        if(curStage !== 0) m = '빠른 부화기는 알일 때만 쓸 수 있어요';
-        else if(p.fastHatch) m = '이미 빠른 부화기를 쓰고 있어요';
+        const sl0 = user.rec.slot, slEgg = !!(sl0 && sl0.kind === 'egg' && sl0.state === 'egg' && !sl0.fastHatch && slotHatchAt(sl0) > now());
+        if(curStage === 0 && !p.fastHatch) hatchT = 'own';
+        else if(slEgg) hatchT = 'slot';
+        else if(curStage === 0 || (sl0 && sl0.kind === 'egg' && sl0.state === 'egg' && sl0.fastHatch)) m = '이미 빠른 부화기를 쓰고 있어요';
+        else m = '빠른 부화기는 알일 때만 쓸 수 있어요';
       } else if(curStage < 1) m = '부화한 뒤에 쓸 수 있어요';
       if(m){ closeWin(); say(m, 3500); return; }
       inv[it.id]--; selItem = null;
-      if(it.id === 'hatch'){ p.fastHatch = true; p.pen = (p.pen || 0) - (STAGE_MS - FAST_EGG_MS); say('빠른 부화기를 썼어요! 알이 12시간 만에 부화해요', 5000); }
+      if(it.id === 'hatch' && hatchT === 'slot'){ const sl = user.rec.slot; sl.fastHatch = true; sl.hatch = FAST_EGG_MS; sl.pen = 0; say('빠른 부화기를 썼어요! 새 알이 12시간 만에 부화해요', 5000); slotCheck(); syncSide(); }
+      else if(it.id === 'hatch'){ p.fastHatch = true; p.pen = (p.pen || 0) - (STAGE_MS - FAST_EGG_MS); say('빠른 부화기를 썼어요! 알이 12시간 만에 부화해요', 5000); }
       else if(it.id === 'feeder'){ p.autoFeedUntil = Math.max(now(), p.autoFeedUntil || 0) + AUTO_MS; say('자동 급식기를 켰어요! 48시간 동안 밥을 자동으로 줘요', 5000); }
       else { p.autoToiletUntil = Math.max(now(), p.autoToiletUntil || 0) + AUTO_MS; say('자동 화장실을 켰어요! 48시간 동안 화장실을 자동으로 치워줘요', 5000); }
       saveRec(); closeWin(); applyAuto(p); toast(`${it.e} 사용했어요`); tick(); updateStatus(); return;
@@ -1576,7 +1580,7 @@
     const g = document.createElement('div'); g.className = 'dgrid';
     META.forEach((m, i) => {
       const has = !!dx[i], sc = 40 / Math.max(m.w, m.h), c = document.createElement('div'); c.className = 'dcell' + (has ? '' : ' lock');
-      c.innerHTML = `<div class="dimg" style="width:${Math.round(m.w*sc)}px;height:${Math.round(m.h*sc)}px;background-image:url(img/pet${i}.png);background-size:800% 100%;background-position:${100/7}% 0"></div><span>${has ? SPN[i] : '???'}</span>`;
+      c.innerHTML = `<div class="dimg" style="width:${Math.round(m.w*sc)}px;height:${Math.round(m.h*sc)}px;background-image:url(img/pet${i}.png?v=2);background-size:800% 100%;background-position:${100/7}% 0"></div><span>${has ? SPN[i] : '???'}</span>`;
       g.appendChild(c);
     });
     wrap.appendChild(g); B.appendChild(wrap);
@@ -1620,13 +1624,14 @@
   const mgEl = $('mg'), mgc = $('mgc'), g2 = mgc.getContext('2d');
   let mgOn = false, mg = null, mgRaf = 0, mgImg = null;
   const LW = 200, LH = 260, GY = 205;
-  // 코인: 한 판에서 30개 넘으면 +10, 50개 넘으면 +10 더 (최대 20)
+  // 코인: 한 판에서 70개 +10, 100개 +20, 150개 +15, 200개 +20, 250개 +25 (최대 90, 그 이후는 없어요)
   function mgReward(n){
-    [[30, 'g30'], [50, 'g50']].forEach(([need, key]) => {
-      if(n >= need && !mg[key]){ mg[key] = true; mg.coins = (mg.coins || 0) + 10; mg.pop = 1.6; user.rec.coins = (user.rec.coins || 0) + 10; saveRec(); toast('🪙 코인 +10!'); }
+    [[70, 10], [100, 20], [150, 15], [200, 20], [250, 25]].forEach(([need, c]) => {
+      const key = 'g' + need;
+      if(n >= need && !mg[key]){ mg[key] = true; mg.coins = (mg.coins || 0) + c; mg.pop = 1.6; mg.popC = c; user.rec.coins = (user.rec.coins || 0) + c; saveRec(); toast(`🪙 코인 +${c}!`); }
     });
   }
-  function mgPopDraw(c){ if(mg.pop > 0){ c.fillStyle = '#e0457b'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText('🪙 코인 +10!', 100, 70); } }
+  function mgPopDraw(c){ if(mg.pop > 0){ c.fillStyle = '#e0457b'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText('🪙 코인 +' + (mg.popC || 10) + '!', 100, 70); } }
   function mgCanPlay(){
     const p = user.rec.pet; let m = '';
     if(p.dead) m = '더는 움직이지 않아요...'; else if(curStage < 1) m = '아직 알이라 게임을 할 수 없어요'; else if(isSleeping(p)) m = '쿨쿨 자는 중이에요. 깨어나면 같이 해요';
@@ -1635,7 +1640,7 @@
   function startSnack(){
     if(!user || !mgCanPlay()) return; const p = user.rec.pet;
     closeWin(); stopExercise(); mgOn = true; mgEl.classList.add('on');
-    mgImg = new Image(); mgImg.src = `img/pet${p.sp}.png`;
+    mgImg = new Image(); mgImg.src = `img/pet${p.sp}.png?v=2`;
     mg = snackNew((user.rec.best && user.rec.best.snack) || 0);
     applyLight(); cancelAnimationFrame(mgRaf); mg.last = performance.now(); mgRaf = requestAnimationFrame(mgLoop);
   }
@@ -1652,6 +1657,7 @@
     if(mg.gPop > 0){ c.fillStyle = '#e0457b'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(`🎁 ${mg.gName} 획득!`, 100, 86); c.textAlign = 'left'; }
   }
   const snackNew = best => mgGiftInit({kind: 'snack', state: 'ready', t: 0, x: 100, dir: 0, items: [], spawn: 0.6, score: 0, coins: 0, pop: 0, up: 0, trash: 0, miss: 0, best, over: 0, last: performance.now(), newBest: false, flash: 0, fk: ''});
+  const SNACK_COIN = {20: 10, 30: 20, 40: 10, 50: 20};   // 간식 N개 먹으면 코인이 떨어져요 (받아먹어야 해요)
   function snackStep(dt){
     if(document.hidden || mg.state !== 'run') return;
     mg.t += dt; mg.x = Math.max(22, Math.min(178, mg.x + mg.dir*140*dt)); mg.flash = Math.max(0, mg.flash - dt);
@@ -1664,7 +1670,8 @@
       it.y += fall*dt;
       if(Math.abs(it.x - mg.x) < 19 && it.y >= GY - bh - 4 && it.y <= GY - 2){
         if(it.k === 'gift'){ mgGiftGet(); continue; }
-        if(it.k === 'cookie'){ mg.score++; mg.flash = 0.3; mg.fk = 'eat'; if(mg.score % 10 === 0) mg.up = 1.2; mgReward(mg.score); } else { mg.trash++; mg.flash = 0.5; mg.fk = 'bad'; }
+        if(it.k === 'coin'){ mg.coins = (mg.coins || 0) + it.c; mg.pop = 1.6; mg.popC = it.c; user.rec.coins = (user.rec.coins || 0) + it.c; saveRec(); toast(`🪙 코인 +${it.c}!`); continue; }
+        if(it.k === 'cookie'){ mg.score++; mg.flash = 0.3; mg.fk = 'eat'; if(mg.score % 10 === 0) mg.up = 1.2; const ct = SNACK_COIN[mg.score]; if(ct && !mg['s' + mg.score]){ mg['s' + mg.score] = true; mg.items.push({k: 'coin', c: ct, x: 22 + Math.random()*156, y: -10}); } } else { mg.trash++; mg.flash = 0.5; mg.fk = 'bad'; }
         continue;
       }
       if(it.y >= GY - 7){ if(it.k === 'cookie') mg.miss++; if(it.k === 'gift'){ mg.gSpawned = false; mg.gT = mg.t + 6; } continue; }
@@ -1683,6 +1690,7 @@
     mg.items.forEach(it => {
       const x = Math.round(it.x), y = Math.round(it.y);
       if(it.k === 'gift'){ if(gImg.complete) c.drawImage(gImg, x - 12, y - 12, 24, 24); }
+      else if(it.k === 'coin'){ c.fillStyle = '#b8860b'; c.beginPath(); c.arc(x, y, 9, 0, 6.3); c.fill(); c.fillStyle = '#ffd43b'; c.beginPath(); c.arc(x, y, 7, 0, 6.3); c.fill(); c.fillStyle = '#b8860b'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.c, x, y + 1); c.textAlign = 'left'; c.textBaseline = 'top'; }
       else if(it.k === 'cookie'){ c.fillStyle = '#7a4b25'; c.fillRect(x - 6, y - 7, 12, 14); c.fillRect(x - 7, y - 5, 14, 10); c.fillStyle = '#d9a05b'; c.fillRect(x - 5, y - 6, 10, 12); c.fillRect(x - 6, y - 4, 12, 8); c.fillStyle = '#5a3418'; c.fillRect(x - 3, y - 4, 2, 2); c.fillRect(x + 2, y - 1, 2, 2); c.fillRect(x - 2, y + 2, 2, 2); }
       else { c.fillStyle = '#2b2b33'; c.fillRect(x - 6, y - 4, 12, 11); c.fillRect(x - 4, y - 7, 8, 4); c.fillStyle = '#5a5a66'; c.fillRect(x - 5, y - 3, 3, 8); c.fillStyle = '#2b2b33'; c.fillRect(x - 1, y - 9, 2, 3); c.fillStyle = '#7bd16b'; c.fillRect(x + 7, y - 1, 2, 2); c.fillRect(x + 9, y - 4, 2, 2); }
     });
@@ -1696,13 +1704,13 @@
     mgPopDraw(c); mgGiftDraw(c);
     c.textAlign = 'center';
     const msg = (t1, t2, t3) => { c.fillStyle = 'rgba(255,248,230,.94)'; c.fillRect(16, 96, 168, 74); c.strokeStyle = '#2b2140'; c.lineWidth = 2; c.strokeRect(16, 96, 168, 74); c.fillStyle = '#2b2140'; c.font = 'bold 14px sans-serif'; c.fillText(t1, 100, 104); c.font = '11px sans-serif'; c.fillText(t2, 100, 126); c.fillText(t3, 100, 142); };
-    if(mg.state === 'ready') msg('간식 받아먹기', '◀ ▶ 버튼으로 움직여요 (쿠키만!)', '가운데 버튼을 눌러 시작');
+    if(mg.state === 'ready') msg('간식 받아먹기', '◀ ▶ 버튼으로 움직여요 (쿠키·코인만!)', '가운데 버튼을 눌러 시작');
     if(mg.state === 'over') msg(mg.newBest ? '신기록!' : '게임 오버', `점수 ${mg.score}${mg.coins ? ' · 🪙 +' + mg.coins : ''}`, '가운데 버튼으로 다시');
   }
   function startRun(){
     if(!user || !mgCanPlay()) return; const p = user.rec.pet;
     closeWin(); stopExercise(); mgOn = true; mgEl.classList.add('on');
-    mgImg = new Image(); mgImg.src = `img/pet${p.sp}.png`;
+    mgImg = new Image(); mgImg.src = `img/pet${p.sp}.png?v=2`;
     mg = {kind: 'run', state: 'ready', t: 0, y: 0, vy: 0, dist: 0, speed: 120, passed: 0, coins: 0, pop: 0, up: 0, obs: [], next: 160, over: 0, best: (user.rec.best && user.rec.best.runN) || 0, last: 0, newBest: false};
     mgGiftInit(mg);
     applyLight(); cancelAnimationFrame(mgRaf); mg.last = performance.now(); mgRaf = requestAnimationFrame(mgLoop);
@@ -1936,7 +1944,7 @@
     else if(sl.state === 'kept') row('🐣 새 친구를 데리고 있어요', [b('분양 보내기', ()=>{ askMode = 'adopt'; askMsg = ''; winKind = 'ask'; renderWin(); }, true)]);
     else { // egg 부화 or 받은 분양: 바꾸기 / 유지하기
       row(sl.kind === 'egg' ? '🐣 알이 부화했어요!' : '🐣 분양 받은 친구예요');
-      const pv = document.createElement('div'); pv.style.cssText = `width:100%;height:40px;background:url(img/pet${sl.sp}.png) 0 0/auto 100% no-repeat;image-rendering:pixelated;margin:2px 0`;
+      const pv = document.createElement('div'); pv.style.cssText = `width:100%;height:40px;background:url(img/pet${sl.sp}.png?v=2) 0 0/auto 100% no-repeat;image-rendering:pixelated;margin:2px 0`;
       const m = META[sl.sp]; pv.style.backgroundSize = `${8*100}% 100%`; pv.style.backgroundPosition = '0 0'; pv.style.width = '40px'; pv.style.margin = '2px auto'; box.appendChild(pv);
       const r = document.createElement('div'); r.className = 'row'; const sb = b('이 캐릭터로 바꾸기', ()=>{ if(!sb._c){ sb._c = 1; sb.textContent = '지금 캐릭터가 사라져요. 한 번 더!'; return; } swapPet(); }, true); r.appendChild(sb); r.appendChild(b('유지하기', ()=>{ sl.state = 'kept'; saveRec(); renderWin(); })); box.appendChild(r);
     }
@@ -1968,7 +1976,7 @@
     if(!user) return;
     user.rec.pet = newPet(); user.rec.off = 0; saveRec(); evoBusy = false; reacting = false;
     clearTimeout(napT); clearTimeout(feedT); napping = postPlay = postFeed = bedDark = bathing = false; bubEl.style.display = "none"; lastEv = null; navIdx = 0;
-    const img = new Image(); img.src = `img/pet${user.rec.pet.sp}.png`;
+    const img = new Image(); img.src = `img/pet${user.rec.pet.sp}.png?v=2`;
     renderStage(0); say('새 알을 받았어요! 이번에는 잘 키워봐요.', 5000);
   });
 
@@ -2003,7 +2011,7 @@
     clearTimeout(napT); clearTimeout(feedT); napping = postPlay = postFeed = bedDark = bathing = false; bubEl.style.display = "none"; lastEv = null; navIdx = 0;
     ['home','play','bed','toilet','dining','bath','beddark','roomdark'].forEach(k=>{ new Image().src = `img/s_${k}.png`; });
     new Image().src = `img/k${c}.png`;
-    const img = new Image(); img.src = `img/pet${p.sp}.png`;   // 미리 불러오기
+    const img = new Image(); img.src = `img/pet${p.sp}.png?v=2`;   // 미리 불러오기
     show('game');
     renderStage(p.seen);
     if(fresh) say('랜덤 알을 받았어요! 어떤 친구가 나올까요?', 6000);
