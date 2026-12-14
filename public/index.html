@@ -9,6 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <style>
   :root{--vw:1vw}
+  /* 꾹 눌러도 이미지 저장·복사 메뉴가 안 뜨게 해요 */
+  img,svg,canvas,.scene,.pet,.egg-field{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+  img{-webkit-user-drag:none}
+  input,textarea{-webkit-user-select:text;user-select:text}
   @supports (height:100dvh){:root{--vw:min(1vw, calc((100dvh - 150px) * 0.007934))}}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden}
@@ -676,7 +680,7 @@
   // ---------- 4. 게임 화면 ----------
   // 종마다 8가지 표정을 가로로 이어 붙인 이미지(img/pet0~18.png)
   // w,h: 한 칸 크기 / bw: 몸통 너비 / rx,ry: 발 밑 기준점
-  const META = [{"w":297,"h":269,"bw":229,"bh":221,"rx":159,"ry":269},{"w":162,"h":94,"bw":108,"bh":84,"rx":78,"ry":94},{"w":141,"h":88,"bw":95,"bh":77,"rx":77,"ry":88},{"w":155,"h":102,"bw":116,"bh":87,"rx":82,"ry":93},{"w":127,"h":92,"bw":109,"bh":85,"rx":61,"ry":92},{"w":144,"h":93,"bw":108,"bh":90,"rx":80,"ry":93},{"w":125,"h":75,"bw":106,"bh":62,"rx":68,"ry":75},{"w":144,"h":81,"bw":108,"bh":74,"rx":74,"ry":81},{"w":159,"h":139,"bw":123,"bh":137,"rx":88,"ry":139},{"w":122,"h":73,"bw":110,"bh":70,"rx":59,"ry":73},{"w":131,"h":66,"bw":107,"bh":63,"rx":64,"ry":66},{"w":130,"h":64,"bw":106,"bh":63,"rx":60,"ry":64},{"w":112,"h":62,"bw":95,"bh":59,"rx":51,"ry":62},{"w":142,"h":91,"bw":117,"bh":89,"rx":80,"ry":91},{"w":164,"h":144,"bw":136,"bh":116,"rx":82,"ry":144},{"w":161,"h":144,"bw":105,"bh":110,"rx":80,"ry":144},{"w":159,"h":133,"bw":130,"bh":108,"rx":85,"ry":133},{"w":160,"h":171,"bw":132,"bh":149,"rx":91,"ry":171},{"w":168,"h":156,"bw":130,"bh":125,"rx":95,"ry":156},{"w":160,"h":186,"bw":132,"bh":161,"rx":85,"ry":186},{"w":162,"h":199,"bw":136,"bh":168,"rx":90,"ry":199}];
+  const META = [{"w":297,"h":269,"bw":229,"bh":221,"rx":159,"ry":269},{"w":162,"h":94,"bw":108,"bh":84,"rx":78,"ry":94},{"w":220,"h":251,"bw":208,"bh":182,"rx":105,"ry":245},{"w":155,"h":102,"bw":116,"bh":87,"rx":82,"ry":93},{"w":223,"h":152,"bw":188,"bh":144,"rx":104,"ry":152},{"w":144,"h":93,"bw":108,"bh":90,"rx":80,"ry":93},{"w":125,"h":75,"bw":106,"bh":62,"rx":68,"ry":75},{"w":144,"h":81,"bw":108,"bh":74,"rx":74,"ry":81},{"w":159,"h":139,"bw":123,"bh":137,"rx":88,"ry":139},{"w":122,"h":73,"bw":110,"bh":70,"rx":59,"ry":73},{"w":131,"h":66,"bw":107,"bh":63,"rx":64,"ry":66},{"w":130,"h":64,"bw":106,"bh":63,"rx":60,"ry":64},{"w":223,"h":165,"bw":208,"bh":153,"rx":109,"ry":165},{"w":142,"h":91,"bw":117,"bh":89,"rx":80,"ry":91},{"w":164,"h":144,"bw":136,"bh":116,"rx":82,"ry":144},{"w":161,"h":144,"bw":105,"bh":110,"rx":80,"ry":144},{"w":159,"h":133,"bw":130,"bh":108,"rx":85,"ry":133},{"w":160,"h":171,"bw":132,"bh":149,"rx":91,"ry":171},{"w":168,"h":156,"bw":130,"bh":125,"rx":95,"ry":156},{"w":160,"h":186,"bw":132,"bh":161,"rx":85,"ry":186},{"w":162,"h":199,"bw":136,"bh":168,"rx":90,"ry":199}];
   // 표정 번호
   const EX = {laugh:0, base:1, food:2, sleep:3, cry:4, love:5, bored:6, wait:7};
   const STAGES = ['알','유아기','청소년기','성인'];
@@ -771,14 +775,26 @@
     const [S,E] = sleepSpan(p, dayStart(t)); return t >= S && t < E;
   }
   // from~to 사이에서 자는 시간을 뺀, 깨어 있던 시간
+  // 불을 꺼 둔 시간 기록(p.dk): 오전 0시~8시에 불을 꺼 두면 그 시간도 자는 시간처럼 밥·화장실 시간이 가지 않아요
+  const NIGHT_MS = 8*HOUR;
+  const dkOn = p => !!(p && p.dk && p.dk.length && p.dk[p.dk.length-1][1] == null);
   function awakeElapsed(p, from, to){
     let total = to - from; if(total <= 0) return 0;
+    const iv = [], dk = p.dk || [];
     let ds = dayStart(from), n = 0;
     while(ds <= to && n++ < 400){
-      const [S,E] = sleepSpan(p, ds), a = Math.max(S, from), b = Math.min(E, to);
-      if(b > a) total -= (b - a);
+      const [S,E] = sleepSpan(p, ds); if(E > S) iv.push([S,E]);
+      for(const [s0,e0] of dk){ const a = Math.max(s0, ds), b = Math.min(e0 == null ? Infinity : e0, ds + NIGHT_MS); if(b > a) iv.push([a,b]); }
       ds = nextDay(ds);
     }
+    const cl = iv.map(x => [Math.max(x[0], from), Math.min(x[1], to)]).filter(x => x[1] > x[0]).sort((x,y) => x[0]-y[0]);
+    let cs = null, ce = null;
+    for(const [x,y] of cl){
+      if(cs == null){ cs = x; ce = y; }
+      else if(x <= ce){ ce = Math.max(ce, y); }
+      else { total -= ce - cs; cs = x; ce = y; }
+    }
+    if(cs != null) total -= ce - cs;
     return total;
   }
   // 지난 날들의 수면을 정산: 4시간을 못 잔 날은 성장이 12시간 늦어져요
@@ -877,10 +893,11 @@
   const hungryNow = p => hungerState(p) === 2 && !isSleeping(p);
 
   function setExpr(e){ petEl.style.backgroundPosition = `${e/7*100}% 0`; }
+  const lightsOut = () => napping || (!!user && curStage > 0 && dkOn(user.rec.pet));
   function restExpr(){
     const p = user.rec.pet, hs = hungerState(p);
     if(hs === 3) return EX.cry;
-    if(isSleeping(p)) return EX.sleep;
+    if(isSleeping(p) || lightsOut()) return EX.sleep;   // 불을 끄면 모든 캐릭터가 자는 모습이에요
     if(hs === 2) return (awakeElapsed(p, p.fed, now()) >= 6*HOUR) ? EX.cry : EX.food;
     if(toiletState(p) === 2) return EX.wait;
     if(playPending(p)) return EX.bored;
@@ -978,7 +995,7 @@
     petEl.appendChild(box);
   }
   // 머리 장식: 머리 위에 1개가 계속 보여요 (종마다 머리 위치가 달라서 미리 재 둔 값을 써요)
-  const HEAD = [[59.4, 5.6], [57.7, 8.5], [57.6, 8.5], [51.3, 7.4], [35.2, 7.6], [49.7, 4.3], [86.0, 10.0], [44.4, 8.0], [51.6, 5.0], [32.4, 2.7], [40.8, 3.8], [37.7, 4.7], [41.3, 5.6], [47.5, 6.6], [45.4, 8.7], [81.7, 10.8], [78.9, 5.3], [58.6, 12.3], [69.3, 9.3], [56.1, 8.9], [81.5, 5.5]], HD_ASP = [0.573, 0.854, 0.688, 0.542, 0.646, 0.51, 0.552, 0.469];
+  const HEAD = [[59.4,5.6],[57.7,8.5],[65.7,7.8],[51.3,7.4],[35.9,2.6],[49.7,4.3],[86.0,10.0],[44.4,8.0],[51.6,5.0],[32.4,2.7],[40.8,3.8],[37.7,4.7],[49.6,3.9],[47.5,6.6],[45.4,8.7],[81.7,10.8],[78.9,5.3],[58.6,12.3],[69.3,9.3],[56.1,8.9],[81.5,5.5]], HD_ASP = [0.573, 0.854, 0.688, 0.542, 0.646, 0.51, 0.552, 0.469];
   function hdApply(){
     const old = petEl.querySelector('.hds'); if(old) old.remove();
     const f = user && user.rec.hd; if(f == null || !(f >= 0 && f < 8)) return;
@@ -1062,7 +1079,7 @@
     idleT = setTimeout(()=>{
       if(user && $('game').classList.contains('on') && curStage>0 && !reacting && !evoBusy){
         const p = user.rec.pet;
-        if(isSleeping(p)) setExpr(EX.sleep);
+        if(isSleeping(p) || lightsOut()) setExpr(EX.sleep);
         else if(hungerState(p) < 2 && !playPending(p)){ const r = Math.random(); setExpr(r<.6 ? EX.base : r<.8 ? EX.bored : EX.wait); }
       }
       scheduleIdle();
@@ -1220,7 +1237,7 @@
     const p = user && user.rec.pet;
     if(napping) return 'roomdark';
     if(p && curStage === 0 && p.lightOff != null) return 'beddark';
-    if(bedDark && NAV[navIdx] === 'bed') return 'beddark';
+    if(p && curStage > 0 && !p.dead && dkOn(p)) return 'beddark';
     return NAV[navIdx];
   }
   function applyLight(){
@@ -1238,6 +1255,7 @@
     const side = sideOn(); sideEl.style.display = (side && !exercising) ? '' : 'none';
     holdEl.style.display = (egg || exercising || mgOn || (side && !p.dead)) ? 'block' : 'none';
     dexEl.style.display = (k === 'home' && !exercising && !mgOn) ? 'block' : 'none';
+    if(curStage > 0 && !reacting && !evoBusy && !p.dead) setExpr(restExpr());
     bookEl.style.display = ((k === 'bed' || k === 'beddark') && !p.dead && curStage >= 1 && !exercising && !mgOn) ? 'block' : 'none';
     syncAct();
   }
@@ -1277,13 +1295,19 @@
       else { p.lightOff = null; say('불을 켰어요!', 3000); }
       saveRec();
     } else {
-      bedDark = !bedDark; say(bedDark ? '불을 껐어요. 쿨쿨 푹 자요' : '불을 켰어요!', 3000);
+      const on = dkOn(p), t = now(); p.dk = p.dk || [];
+      if(on) p.dk[p.dk.length-1][1] = t; else p.dk.push([t, null]);
+      p.dk = p.dk.filter(x => (x[1] == null ? t : x[1]) > t - 3*DAY).slice(-40);
+      say(on ? '불을 켰어요!' : '불을 껐어요. 쿨쿨 푹 자요 (오전 0시~8시에는 밥·화장실 시간이 멈춰요)', 4500);
+      saveRec();
     }
     applyLight(); updateStatus();
   });
   let hold = null;
   function holdStop(){ if(!hold) return; cancelAnimationFrame(hold.id); hold = null; barEl.style.display = 'none'; }
   holdEl.addEventListener('contextmenu', e=>e.preventDefault());
+  document.addEventListener('contextmenu', e=>{ if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
+  document.addEventListener('dragstart', e=>{ if(e.target.tagName === 'IMG') e.preventDefault(); });
   holdEl.addEventListener('pointerdown', e=>{
     if(mgOn || !user || (curStage !== 0 && !sideOn()) || evoBusy || hold) return;
     const p = user.rec.pet; e.preventDefault();
