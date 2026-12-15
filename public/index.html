@@ -995,7 +995,7 @@
     petEl.appendChild(box);
   }
   // 머리 장식: 머리 위에 1개가 계속 보여요 (종마다 머리 위치가 달라서 미리 재 둔 값을 써요)
-  const HEAD = [[59.4,5.6],[50.6,11],[65.7,7.8],[51.3,7.4],[35.9,2.6],[49.7,4.3],[26,21],[52.1,8],[51.6,5.0],[32.4,2.7],[40.8,3.8],[37.7,4.7],[49.6,3.9],[47.5,6.6],[44.9,16],[24,33],[78.9,5.3],[58.6,12.3],[47.9,19],[44.8,14],[81.5,5.5]], HD_ASP = [0.573, 0.854, 0.688, 0.542, 0.646, 0.51, 0.552, 0.469];
+  const HEAD = [[42,16],[50.6,11],[40,24],[51.3,7.4],[35.9,2.6],[49.7,4.3],[40,38],[52.1,8],[51.6,5.0],[32.4,2.7],[40.8,3.8],[37.7,4.7],[30,19],[47.5,6.6],[44.9,16],[24,33],[33,27],[58.6,12.3],[47.9,19],[44.8,14],[45,28]], HD_ASP = [0.573, 0.854, 0.688, 0.542, 0.646, 0.51, 0.552, 0.469];
   function hdApply(){
     const old = petEl.querySelector('.hds'); if(old) old.remove();
     const f = user && user.rec.hd; if(f == null || !(f >= 0 && f < 8)) return;
@@ -1766,7 +1766,7 @@
     });
     // 캐릭터
     const p = user.rec.pet, m = META[p.sp], sc = 34/m.bw, fr = mg.state === 'over' ? EX.cry : (mg.y < -2 ? EX.laugh : EX.base);
-    if(mgImg && mgImg.complete){ const bob = (mg.state === 'run' && mg.y === 0) ? (Math.floor(mg.t*10) % 2) : 0; c.drawImage(mgImg, fr*m.w, 0, m.w, m.h, 40 - m.rx*sc, GY + mg.y - m.ry*sc - bob, m.w*sc, m.h*sc); }
+    if(mgImg && mgImg.complete){ const bob = (mg.state === 'run' && mg.y === 0) ? (Math.floor(mg.t*10) % 2) : 0; c.save(); c.translate(40, 0); c.scale(-1, 1); c.drawImage(mgImg, fr*m.w, 0, m.w, m.h, -m.rx*sc, GY + mg.y - m.ry*sc - bob, m.w*sc, m.h*sc); c.restore(); }   // 장애물 쪽(오른쪽)을 보고 달려요
     c.fillStyle = '#2b2140'; c.font = 'bold 13px sans-serif'; c.textBaseline = 'top'; c.textAlign = 'left';
     c.fillText(`넘은 장애물 ${mg.passed}`, 8, 8); c.font = '11px sans-serif'; c.fillText(`최고 ${Math.max(mg.best, mg.passed)} · 🪙 ${mg.coins}`, 8, 26);
     if(mg.up > 0){ c.fillStyle = '#d6336c'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.fillText('속도 UP!', 100, 50); c.textAlign = 'left'; }
