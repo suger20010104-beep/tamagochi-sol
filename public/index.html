@@ -197,7 +197,7 @@
   .loveh span{display:none;font-size:max(11px,calc(var(--vw)*3));font-weight:bold;color:#2b2140;text-shadow:-1px 0 #fff,1px 0 #fff,0 -1px #fff,0 1px #fff}
   .loveh:hover span,.loveh.show span{display:inline}
   .book{position:absolute;left:68%;top:23%;z-index:8;font-size:min(calc(var(--vw)*8),34px);line-height:1;padding:3px 6px;background:rgba(255,255,255,.88);border:3px solid #2b2140;cursor:pointer;box-shadow:2px 2px 0 rgba(0,0,0,.25);animation:askb 1.6s steps(1) infinite}
-  .poop{position:absolute;left:64%;top:63%;transform:translate(-50%,-50%);display:none;font-size:min(calc(var(--vw)*9),40px);line-height:1;z-index:4;pointer-events:none;animation:bwb 1s steps(1) infinite}
+  .poop{position:absolute;left:64%;top:63%;transform:translate(-50%,-50%);display:none;font-size:min(calc(var(--vw)*9),40px);line-height:1;z-index:4;pointer-events:auto;cursor:pointer;animation:bwb 1s steps(1) infinite}
   .bubbles{position:absolute;left:50.7%;top:56%;transform:translate(-50%,-50%);display:none;font-size:min(calc(var(--vw)*9),40px);letter-spacing:6px;line-height:1;z-index:5;pointer-events:none;animation:bwb .6s steps(1) infinite}
   #stat6,#stat7{font-size:12px;margin-top:3px;opacity:.75}
   #stat6.hungry,#stat7.hungry{color:#b3261e;opacity:1}
@@ -911,7 +911,7 @@
     else if(curStage === 0) t = p.lightOff != null ? '쿨쿨... 알이 숙면 중이에요' : '알을 돌봐 주세요! 쓰다듬기 · 온기 · 불 끄기';
     else if(isSleeping(p)) t = '쿨쿨... 머리를 5번 쓰다듬으면 깨울 수 있어요';
     else if(hs === 2) t = '배고파요! 밥그릇을 캐릭터에게 끌어다 주세요';
-    else if(toiletState(p) === 2) t = '화장실이 급해요! 화장실에서 치워 주세요';
+    else if(toiletState(p) === 2) t = '화장실이 급해요! 화장실에서 💩을 눌러 치워 주세요';
     else if(bathPending(p)) t = '목욕 시간이에요! 욕실에서 씻겨 주세요';
     else if(playPending(p)) t = `놀아줘! 공을 터치해서 5번 던져 주세요 (${playN}/5)`;
     else if(exPending(p)) t = p.tired ? '기운이 안 좋은 것 같다... 놀이터에서 운동시켜 주세요' : '운동하고 싶어요! 놀이터에서 운동시켜 주세요';
@@ -1341,19 +1341,22 @@
     const ok = !!p && curStage > 0 && !p.dead && !evoBusy && !napping && !bathing && !isSleeping(p);
     const toilet = ok && k === 'toilet' && toiletState(p) === 2, bath = ok && k === 'bath' && bathPending(p), run = ok && !exercising && k === 'play' && exPending(p);
     poopEl.style.display = toilet ? 'block' : 'none';
-    actEl.style.display = (toilet || bath || run) ? 'block' : 'none';
+    actEl.style.display = (bath || run) ? 'block' : 'none';   // 화장실은 💩을 눌러서 치워요
     actEl.textContent = toilet ? '치워주세요' : run ? '운동하고 싶어요' : '목욕시키기'; actEl.dataset.k = toilet ? 't' : run ? 'e' : 'b';
   }
+  poopEl.addEventListener('click', ()=>{
+    if(!user || bathing) return; const p = user.rec.pet;
+    if(!(curStage > 0 && !p.dead && toiletState(p) === 2 && sceneKey() === 'toilet')) return;
+    p.cleaned = now(); saveRec(); actEl.style.display = 'none'; poopEl.style.display = 'none';
+    clearTimeout(reactT); reacting = true; setExpr(EX.laugh);
+    toast('깨끗해졌어요!'); say('화장실을 치웠어요! 개운해요', 3500); updateStatus();
+    reactT = setTimeout(()=>{ reacting = false; setExpr(restExpr()); autoScene(); syncAct(); }, 2200);
+    autoScene();
+  });
   actEl.addEventListener('click', ()=>{
     if(!user || bathing) return; const p = user.rec.pet;
     if(actEl.dataset.k === 'e'){ startExercise(); return; }
-    if(actEl.dataset.k === 't'){
-      p.cleaned = now(); saveRec(); actEl.style.display = 'none'; poopEl.style.display = 'none';
-      clearTimeout(reactT); reacting = true; setExpr(EX.laugh);
-      toast('깨끗해졌어요!'); say('화장실을 치웠어요! 개운해요', 3500); updateStatus();
-      reactT = setTimeout(()=>{ reacting = false; setExpr(restExpr()); autoScene(); syncAct(); }, 2200);
-      autoScene();
-    } else {
+    {
       bathing = true; actEl.style.display = 'none'; bubEl.style.display = 'block';
       clearTimeout(reactT); reacting = true; setExpr(EX.laugh); say('보글보글... 목욕 중이에요', 3200);
       setTimeout(()=>{
