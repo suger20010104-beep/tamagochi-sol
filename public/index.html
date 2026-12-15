@@ -1252,7 +1252,7 @@
     knobEl.classList.toggle('off', k === 'beddark');
     eggEl.classList.toggle('asleep', egg && p.lightOff != null);
     knobEl.style.display = (egg || ((k === 'bed' || k === 'beddark') && !napping && !p.dead)) ? 'block' : 'none';
-    const side = sideOn(); sideEl.style.display = (side && !exercising) ? '' : 'none';
+    const side = sideOn() && (k === 'bed' || k === 'beddark'); sideEl.style.display = (side && !exercising) ? '' : 'none';   // 교배 알은 침실에만 있어요
     holdEl.style.display = (egg || exercising || mgOn || (side && !p.dead)) ? 'block' : 'none';
     dexEl.style.display = (k === 'home' && !exercising && !mgOn) ? 'block' : 'none';
     if(curStage > 0 && !reacting && !evoBusy && !p.dead) setExpr(restExpr());
@@ -1309,7 +1309,7 @@
   document.addEventListener('contextmenu', e=>{ if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
   document.addEventListener('dragstart', e=>{ if(e.target.tagName === 'IMG') e.preventDefault(); });
   holdEl.addEventListener('pointerdown', e=>{
-    if(mgOn || !user || (curStage !== 0 && !sideOn()) || evoBusy || hold) return;
+    if(mgOn || !user || (curStage !== 0 && !(sideOn() && (sceneKey() === 'bed' || sceneKey() === 'beddark'))) || evoBusy || hold) return;
     const p = user.rec.pet; e.preventDefault();
     if(curStage === 0 && p.lightOff != null){ say('불이 꺼져 있어요. 불을 켜야 온기를 전할 수 있어요', 2500); return; }
     try{ holdEl.setPointerCapture(e.pointerId); }catch(_){}
@@ -1322,7 +1322,7 @@
       if(k >= 1){
         holdStop(); saveRec();
         if(curStage === 0){ eggWin(user.rec.pet).warm = true; eggEl.classList.add('warm'); setTimeout(()=>eggEl.classList.remove('warm'), 6000); }
-        if(sideOn()){ const sl = user.rec.slot; slotSettle(sl); slotW(sl).warm = true; sideEl.classList.add('warm'); setTimeout(()=>sideEl.classList.remove('warm'), 6000); if(winKind === 'friend') renderWin(); }
+        if(sideOn() && (sceneKey() === 'bed' || sceneKey() === 'beddark')){ const sl = user.rec.slot; slotSettle(sl); slotW(sl).warm = true; sideEl.classList.add('warm'); setTimeout(()=>sideEl.classList.remove('warm'), 6000); if(winKind === 'friend') renderWin(); }
         saveRec();
         toast('따뜻해졌습니다'); say('따뜻해졌습니다 ♥', 5000); updateStatus(); return;
       }
